@@ -2,8 +2,8 @@ name: 每日標案快報
 
 on:
   schedule:
-    # 每天台灣時間 06:07（UTC 前一天 22:07），預留等待執行器的時間。
-    - cron: "7 22 * * *"
+    # 每天台灣時間 09:01（UTC 01:01）。
+    - cron: "1 1 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
