@@ -516,8 +516,7 @@ def send_email(subject: str, html: str, text: str, attachment: Path | None = Non
     to = [a.strip() for a in os.environ.get("MAIL_TO", "").split(",") if a.strip()]
     to = list(dict.fromkeys(to + EXTRA_TO))   # 去除重複
     if not host or not to:
-        print("ℹ️  未設定 SMTP_HOST / MAIL_TO，略過 Email")
-        return
+        raise RuntimeError("缺少 SMTP 主機或收件人，標案 Email 未寄出")
     port = int(os.environ.get("SMTP_PORT", "587"))
     user = os.environ.get("SMTP_USER", "")
     pwd = os.environ.get("SMTP_PASS", "")
@@ -547,7 +546,9 @@ def send_email(subject: str, html: str, text: str, attachment: Path | None = Non
     with s:
         if user:
             s.login(user, pwd)
-        s.sendmail(sender, to, msg.as_string())
+        refused = s.sendmail(sender, to, msg.as_string())
+    if refused:
+        raise RuntimeError(f"SMTP 拒收 {len(refused)} 個收件人")
     print(f"✅ Email 已寄出 → {', '.join(to)}")
 
 
@@ -819,15 +820,17 @@ def main() -> int:
         print(f"\n(dry-run) Email 預覽已存到 preview.html\n---- LINE 預覽 ----\n{text}")
         return 0
 
-    if not os.environ.get("SMTP_HOST") and not os.environ.get("LINE_CHANNEL_TOKEN"):
-        raise RuntimeError("尚未設定寄送管道：請在 GitHub Settings → Secrets → Actions 設定 SMTP_HOST 等 Email 參數")
-    send_empty = opts.get("send_when_empty", True)
+    # Scheduled reports must send an email even when no fresh tender matches.
+    send_empty = bool(os.environ.get("EVENT_SCHEDULE")) or opts.get("send_when_empty", True)
     if items or send_empty:
         subject = f"【標案快報】{run_date} 新案 {len(items)} 件" + (
             f"｜{items[0]['title'][:20]}…" if items else "")
         send_email(subject, html, text, xlsx if opts.get("attach_excel", True) else None)
         if items or opts.get("line_when_empty", False):
-            send_line(text)
+            try:
+                send_line(text)
+            except requests.RequestException as exc:
+                print(f"⚠️  LINE 連線失敗，Email 已寄出：{type(exc).__name__}")
     else:
         print("ℹ️  無新案（send_when_empty: false，不寄空報）")
 
@@ -859,8 +862,7 @@ if __name__ == "__main__":
                 except Exception:  # noqa: BLE001
                     pass
                 now = datetime.now(TZ)
-                retry = "系統將於 09:37 自動重試一次；重試成功會再寄出正常快報。" if now.hour < 9 or (now.hour == 9 and now.minute < 30) \
-                    else "今日自動重試也未成功，請稍後到 GitHub Actions 手動執行，或通知管理者。"
+                retry = "可到 GitHub Actions 查看 09:01 主排程與 09:15 備援的執行狀態。"
                 run_url = ""
                 if os.environ.get("GITHUB_RUN_ID"):
                     run_url = (f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/"

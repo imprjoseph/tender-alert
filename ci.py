@@ -10,16 +10,13 @@ import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 
-BACKUP_CRON = "37 1 * * *"
-
-
 def env(name: str) -> str:
     return (os.environ.get(name) or "").strip()
 
 
 def run() -> int:
     args = []
-    if env("EVENT_SCHEDULE") == BACKUP_CRON:
+    if env("EVENT_SCHEDULE"):
         args.append("--if-not-done")
     if env("IN_DRY_RUN") == "true":
         args.append("--dry-run")

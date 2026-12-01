@@ -4,6 +4,8 @@ on:
   schedule:
     # 每天台灣時間 09:01（UTC 01:01）。
     - cron: "1 1 * * *"
+    # 主排程未完成時，台灣時間 09:15 再檢查一次，仍受 09:30 截止限制。
+    - cron: "15 1 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -48,6 +50,9 @@ jobs:
       PYTHONIOENCODING: utf-8
     steps:
       - uses: actions/checkout@v5
+        with:
+          # A queued backup must see the previous run’s latest delivery marker.
+          ref: ${{ github.event_name == 'schedule' && github.event.repository.default_branch || github.ref }}
 
       - uses: actions/setup-python@v6
         if: runner.environment == 'github-hosted'
@@ -120,5 +125,5 @@ jobs:
           path: preview.html
 
       - name: 存回紀錄
-        if: ${{ github.event.inputs.dry_run != 'true' }}
+        if: ${{ success() && github.event.inputs.dry_run != 'true' }}
         run: python ci.py commit
