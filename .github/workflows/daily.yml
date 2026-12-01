@@ -2,8 +2,8 @@ name: 每日標案快報
 
 on:
   schedule:
-    # 每天台灣時間 09:30（UTC 01:30）
-    - cron: "30 1 * * *"
+    # 每天台灣時間 06:07（UTC 前一天 22:07），預留等待執行器的時間。
+    - cron: "7 22 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -104,7 +104,13 @@ jobs:
           IN_SYNC_ALL: ${{ github.event.inputs.sync_all }}
           IN_RESCORE: ${{ github.event.inputs.rescore }}
           IN_DAYS: ${{ github.event.inputs.days }}
-        run: python ci.py run
+        run: |
+          $taipeiNow = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8))
+          if ('${{ github.event_name }}' -eq 'schedule' -and $taipeiNow.TimeOfDay -ge [TimeSpan]::new(9, 31, 0)) {
+            Write-Output "Scheduled scan skipped: after 09:30 Taipei time ($taipeiNow)."
+            exit 1
+          }
+          python ci.py run
 
       - name: 上傳 Email 預覽（dry-run 時）
         if: ${{ github.event.inputs.dry_run == 'true' }}
