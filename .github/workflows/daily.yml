@@ -4,7 +4,7 @@ on:
   schedule:
     # 每天台灣時間 09:01（UTC 01:01）。
     - cron: "1 1 * * *"
-    # 主排程未完成時，台灣時間 09:15 再檢查一次，仍受 09:30 截止限制。
+    # 台灣時間 09:15 備援；排程延遲時仍執行，由每日寄送紀錄避免重寄。
     - cron: "15 1 * * *"
   workflow_dispatch:
     inputs:
@@ -109,13 +109,7 @@ jobs:
           IN_SYNC_ALL: ${{ github.event.inputs.sync_all }}
           IN_RESCORE: ${{ github.event.inputs.rescore }}
           IN_DAYS: ${{ github.event.inputs.days }}
-        run: |
-          $taipeiNow = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8))
-          if ('${{ github.event_name }}' -eq 'schedule' -and $taipeiNow.TimeOfDay -ge [TimeSpan]::new(9, 31, 0)) {
-            Write-Output "Scheduled scan skipped: after 09:30 Taipei time ($taipeiNow)."
-            exit 1
-          }
-          python ci.py run
+        run: python ci.py run
 
       - name: 上傳 Email 預覽（dry-run 時）
         if: ${{ github.event.inputs.dry_run == 'true' }}
