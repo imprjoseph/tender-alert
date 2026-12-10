@@ -798,6 +798,7 @@ def main() -> int:
         if opts.get("skip_expired", True) and it.get("days_left") is not None and it["days_left"] < 0:
             drop["過期"] += 1
             continue
+        if it.get("days_left") is not None and 0 <= it["days_left"] < int(opts.get("min_days_left", 0) or 0): drop["準備不及"] = drop.get("準備不及", 0) + 1; continue  # 距截止不足 N 天，來不及準備
         items.append(it)
 
     items.sort(key=lambda x: (-x["score"], x["days_left"] if x.get("days_left") is not None else 999))
